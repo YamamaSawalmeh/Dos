@@ -1,30 +1,73 @@
-# Bazar.com - three microservices, each in its own Linux container.
-# Services find each other by service name on the compose network
-# (http://catalog:5001, http://order:5002).
+# Bazar.com Lab 2 - five Linux containers:
+#   frontend (cache + load balancer), catalog1 (primary), catalog2 (backup),
+#   order1, order2.
+# Services find each other by service name on the compose network.
+# Each replica has its own volume, so each keeps its own copy of the data.
 services:
-  catalog:
+  catalog1:
     build:
       context: .
       dockerfile: catalog/Dockerfile
-    container_name: bazar-catalog
+    container_name: bazar-catalog1
+    environment:
+      - REPLICA_ID=catalog1
+      - PEER_URLS=http://catalog2:5001           # backup to keep in sync
+      - FRONTEND_URL=http://frontend:5000        # where invalidations go
     ports:
       - "5001:5001"
     volumes:
-      - catalog-data:/app/data      # catalog.csv survives container restarts
+      - catalog1-data:/app/data
 
-  order:
+  catalog2:
+    build:
+      context: .
+      dockerfile: catalog/Dockerfile
+    container_name: bazar-catalog2
+    environment:
+      - REPLICA_ID=catalog2
+      - PRIMARY_URL=http://catalog1:5001         # writes are forwarded here
+      - PEER_URLS=http://catalog1:5001           # used for start-up sync
+      - FRONTEND_URL=http://frontend:5000
+    ports:
+      - "5003:5001"
+    volumes:
+      - catalog2-data:/app/data
+    depends_on:
+      - catalog1
+
+  order1:
     build:
       context: .
       dockerfile: order/Dockerfile
-    container_name: bazar-order
+    container_name: bazar-order1
     environment:
-      - CATALOG_URL=http://catalog:5001
+      - REPLICA_ID=order1
+      - CATALOG_URLS=http://catalog1:5001,http://catalog2:5001
+      - PEER_URLS=http://order2:5002
     ports:
       - "5002:5002"
     volumes:
-      - order-data:/app/data        # orders.csv survives container restarts
+      - order1-data:/app/data
     depends_on:
-      - catalog
+      - catalog1
+      - catalog2
+
+  order2:
+    build:
+      context: .
+      dockerfile: order/Dockerfile
+    container_name: bazar-order2
+    environment:
+      - REPLICA_ID=order2
+      - CATALOG_URLS=http://catalog1:5001,http://catalog2:5001
+      - PEER_URLS=http://order1:5002
+    ports:
+      - "5004:5002"
+    volumes:
+      - order2-data:/app/data
+    depends_on:
+      - catalog1
+      - catalog2
 
   frontend:
     build:
@@ -32,14 +75,19 @@ services:
       dockerfile: frontend/Dockerfile
     container_name: bazar-frontend
     environment:
-      - CATALOG_URL=http://catalog:5001
-      - ORDER_URL=http://order:5002
+      - CATALOG_URLS=http://catalog1:5001,http://catalog2:5001
+      - ORDER_URLS=http://order1:5002,http://order2:5002
+      - CACHE_SIZE=100
     ports:
       - "5000:5000"
     depends_on:
-      - catalog
-      - order
+      - catalog1
+      - catalog2
+      - order1
+      - order2
 
 volumes:
-  catalog-data:
-  order-data:
+  catalog1-data:
+  catalog2-data:
+  order1-data:
+  order2-data:

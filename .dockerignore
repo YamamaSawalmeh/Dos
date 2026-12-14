@@ -1,0 +1,6 @@
+# Keep local runtime data and caches out of the images, so every container
+# starts from the seed catalog and an empty order log.
+**/data
+**/__pycache__
+.git
+docs
