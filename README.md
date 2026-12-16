@@ -1,53 +1,59 @@
 # Bazar.com: A Multi-tier Online Book Store
 
-Lab 1 of Distributed and Operating Systems (Fall 2026).
+Labs 1 and 2 of Distributed Operating Systems (Fall 2026).
 
-The store has three Python/Flask microservices that talk to each other over HTTP REST:
+Lab 2 adds three things on top of Lab 1:
 
-| Service   | Port | Folder      |
-|-----------|------|-------------|
-| front-end | 5000 | `frontend/` |
-| catalog   | 5001 | `catalog/`  |
-| order     | 5002 | `order/`    |
+- **Replication.** There are two catalog replicas (primary-backup) and two order replicas.
+- **Caching.** The front-end keeps an in-memory LRU cache. Catalog replicas push an invalidation to it before every write, so the cache stays consistent.
+- **Load balancing.** The front-end sends requests to the replicas in round-robin order and skips a replica that is down.
 
-A command-line client is in `client/`. The design document and sample outputs are in `docs/`.
+| Service | Host port | Folder | Role |
+|---|---|---|---|
+| front-end | 5000 | `frontend/` | cache + load balancer, the only entry point |
+| catalog1 | 5001 | `catalog/` | catalog replica, **primary** (orders all writes) |
+| catalog2 | 5003 | `catalog/` | catalog replica, backup |
+| order1 | 5002 | `order/` | order replica |
+| order2 | 5004 | `order/` | order replica |
+
+A command-line client and the experiment script are in `client/`. The documents and outputs are in `docs/`:
+
+- Lab 1: `docs/design.docx`
+- Lab 2: `docs/lab2/`
 
 ## Requirements
+
 - Docker with Docker Compose
-- Python 3.10+ with `pip install -r requirements.txt` (for the client)
+- Python 3.10+ with `pip install -r requirements.txt`, for the client
+- matplotlib, only for the plots of `benchmark.py`
 
 ## Run with Docker (recommended)
 
 ```bash
 docker compose up -d --build
-docker compose ps            # all three containers should be "Up"
+docker compose ps            # all five containers should be "Up"
 ```
 
 Then use the client from the host:
 
 ```bash
-python client/client.py search "distributed systems"
-python client/client.py info 2
-python client/client.py purchase 2
-python client/client.py restock 2 5        # new stock arrives
-python client/client.py price 2 55         # change a price
+python client/client.py search "undergraduate school"
+python client/client.py info 5             # run twice: MISS, then HIT
+python client/client.py purchase 5         # invalidates book 5 in the cache
+python client/client.py restock 5 10       # new stock arrives
+python client/client.py price 5 33         # change a price
 python client/client.py orders             # list all orders
 python client/client.py concurrent 2 10    # 10 purchases at the same time
-python client/client.py demo               # full scenario, every operation
+python client/client.py cache              # cache statistics and contents
+python client/client.py replicas 5         # book 5 on each replica: they agree
+python client/client.py demo               # full scenario
+python client/benchmark.py                 # Lab 2 experiments -> docs/lab2/
 ```
 
-You can also open the REST API in a browser, for example
-<http://127.0.0.1:5000/search/distributed%20systems> or <http://127.0.0.1:5000/info/2>.
-
-To watch the log messages of the services:
+To see the logs, or to stop everything and reset the data:
 
 ```bash
 docker compose logs -f
-```
-
-To stop the services, and reset the stock and order log with `-v`:
-
-```bash
 docker compose down -v
 ```
 
@@ -55,30 +61,33 @@ docker compose down -v
 
 ```bash
 pip install -r requirements.txt
-python run_local.py
+python run_local.py            # start all five services, run the demo, stop
+python run_local.py bench      # start all five services, run the experiments, stop
+python run_local.py serve      # start all five services and keep them running
 ```
 
-This starts the three services, runs the client demo against them, stops them
-and prints each service's log.
+## Configuration
 
-## Running on different machines
-Each service reads the addresses of the others from environment variables:
+Each service reads its settings from environment variables, so the replicas can run on different machines:
 
-| Variable | Used by | Default |
-|----------|---------|---------|
-| `CATALOG_URL` | order, front-end, client | `http://127.0.0.1:5001` |
-| `ORDER_URL` | front-end, client | `http://127.0.0.1:5002` |
-| `FRONTEND_URL` | client | `http://127.0.0.1:5000` |
-
-For example, if the catalog runs on `10.0.0.5`, start the order server with
-`CATALOG_URL=http://10.0.0.5:5001 python order/app.py`.
+| Variable | Used by | Meaning |
+|---|---|---|
+| `REPLICA_ID` | catalog, order | name used in logs and order ids |
+| `PRIMARY_URL` | catalog | address of the primary; empty on the primary itself |
+| `PEER_URLS` | catalog, order | the other replicas of the same service |
+| `FRONTEND_URL` | catalog | where cache invalidations are sent |
+| `CATALOG_URLS` | front-end, order | the catalog replicas (comma-separated) |
+| `ORDER_URLS` | front-end | the order replicas (comma-separated) |
+| `CACHE_ENABLED`, `CACHE_SIZE` | front-end | turn the cache on or off; maximum number of entries |
 
 ## Repository layout
+
 ```
-catalog/    catalog service + seed_catalog.csv
+catalog/    catalog service + seed_catalog.csv (7 books)
 order/      order service
-frontend/   front-end service
-client/     command-line client
-docs/       design document, client output, server logs
-docker-compose.yml
+frontend/   front-end: cache + load balancer
+client/     client.py (command-line client), benchmark.py (experiments)
+docs/       Lab 1 design and outputs
+docs/lab2/  Lab 2 design, outputs, performance results and plots
+docker-compose.yml, run_local.py
 ```
