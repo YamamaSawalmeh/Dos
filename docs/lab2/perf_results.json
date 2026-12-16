@@ -1,0 +1,161 @@
+{
+  "query": {
+    "info, no cache": {
+      "n": 200,
+      "avg": 10.21,
+      "median": 8.98,
+      "p95": 22.9,
+      "min": 8.22,
+      "max": 30.74
+    },
+    "search, no cache": {
+      "n": 200,
+      "avg": 10.31,
+      "median": 9.09,
+      "p95": 20.23,
+      "min": 8.35,
+      "max": 34.8
+    },
+    "info, cache miss": {
+      "n": 196,
+      "avg": 10.39,
+      "median": 8.88,
+      "p95": 24.43,
+      "min": 8.13,
+      "max": 33.37
+    },
+    "info, cache hit": {
+      "n": 200,
+      "avg": 6.9,
+      "median": 5.13,
+      "p95": 20.88,
+      "min": 4.59,
+      "max": 30.15
+    },
+    "search, cache hit": {
+      "n": 200,
+      "avg": 6.41,
+      "median": 5.04,
+      "p95": 15.58,
+      "min": 4.54,
+      "max": 29.15
+    }
+  },
+  "buy": {
+    "buy, cache off": {
+      "n": 200,
+      "avg": 28.48,
+      "median": 27.68,
+      "p95": 39.76,
+      "min": 23.17,
+      "max": 68.11
+    },
+    "buy, cache on": {
+      "n": 200,
+      "avg": 30.44,
+      "median": 29.25,
+      "p95": 45.52,
+      "min": 25.14,
+      "max": 59.99
+    }
+  },
+  "write_steps": {
+    "invalidate_ms": {
+      "n": 400,
+      "avg": 3.4,
+      "median": 3.27,
+      "p95": 4.38,
+      "min": 2.9,
+      "max": 7.95
+    },
+    "write_ms": {
+      "n": 400,
+      "avg": 0.31,
+      "median": 0.29,
+      "p95": 0.42,
+      "min": 0.26,
+      "max": 0.97
+    },
+    "replicate_ms": {
+      "n": 400,
+      "avg": 3.92,
+      "median": 3.77,
+      "p95": 5.1,
+      "min": 3.27,
+      "max": 7.65
+    }
+  },
+  "consistency": {
+    "hit after fill": {
+      "n": 8,
+      "avg": 5.26,
+      "median": 4.96,
+      "p95": 5.32,
+      "min": 4.56,
+      "max": 7.72
+    },
+    "miss after invalidation": {
+      "n": 10,
+      "avg": 8.99,
+      "median": 8.93,
+      "p95": 9.21,
+      "min": 8.59,
+      "max": 9.78
+    },
+    "invalidate request": {
+      "n": 50,
+      "avg": 6.88,
+      "median": 5.44,
+      "p95": 18.34,
+      "min": 4.99,
+      "max": 30.23
+    }
+  },
+  "tests": [
+    {
+      "test": "T1 second read of a book is a cache hit with the same data",
+      "pass": true,
+      "detail": "MISS then HIT"
+    },
+    {
+      "test": "T2 purchase removes the book from the cache, next read sees new stock",
+      "pass": true,
+      "detail": "stock 20 -> 19, read was MISS"
+    },
+    {
+      "test": "T3 restock invalidates the cached book",
+      "pass": true,
+      "detail": "stock 19 -> 24"
+    },
+    {
+      "test": "T4 price update invalidates the cached book",
+      "pass": true,
+      "detail": "price 40.0 -> 42.5"
+    },
+    {
+      "test": "T5 cache filled with all 7 books, 7 purchases invalidate all of them",
+      "pass": true,
+      "detail": "filled=True, emptied=True, fresh reads=True"
+    },
+    {
+      "test": "T6 catalog replicas are identical",
+      "pass": true,
+      "detail": "2 replicas, 7 books"
+    },
+    {
+      "test": "T6 order replicas are identical",
+      "pass": true,
+      "detail": "2 replicas, 418 orders"
+    },
+    {
+      "test": "T7 10 concurrent purchases of a book with 3 copies -> exactly 3 succeed",
+      "pass": true,
+      "detail": "3 succeeded, replica stock=[0, 0], front-end read=0 (MISS)"
+    },
+    {
+      "test": "T8 LRU: with capacity 3, reading a 4th book evicts the least recently used",
+      "pass": true,
+      "detail": "cache now ['info:3', 'info:1', 'info:4']"
+    }
+  ]
+}
