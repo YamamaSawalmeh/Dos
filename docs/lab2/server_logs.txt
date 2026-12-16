@@ -1,0 +1,132 @@
+bazar-catalog1  | 2026-12-07 15:50:30,916 [CATALOG1] Created /app/data/catalog.csv from seed file
+bazar-frontend  | 2026-12-07 15:50:32,179 [FRONTEND] Front-end listening on port 5000 (catalogs=['http://catalog1:5001', 'http://catalog2:5001'], orders=['http://order1:5002', 'http://order2:5002'], cache=True size=100)
+bazar-frontend  |  * Serving Flask app 'app'
+bazar-frontend  |  * Debug mode: off
+bazar-order1    | 2026-12-07 15:50:31,844 [ORDER1] Order replica order1 listening on port 5002 (catalogs=['http://catalog1:5001', 'http://catalog2:5001'], peers=['http://order2:5002'])
+bazar-order1    |  * Serving Flask app 'app'
+bazar-order1    |  * Debug mode: off
+bazar-catalog2  | 2026-12-07 15:50:31,248 [CATALOG2] Created /app/data/catalog.csv from seed file
+bazar-catalog1  | 2026-12-07 15:50:30,921 [CATALOG1] Catalog replica catalog1 (primary) listening on port 5001, peers=['http://catalog2:5001']
+bazar-order1    | 2026-12-07 15:50:39,879 [ORDER1] bought book How to get a good grade in DOS in 40 minutes a day (order order1-1, 9 left)
+bazar-order1    | 2026-12-07 15:50:39,936 [ORDER1] replicated order order2-1 from order2
+bazar-order2    | 2026-12-07 15:50:31,798 [ORDER2] Order replica order2 listening on port 5002 (catalogs=['http://catalog1:5001', 'http://catalog2:5001'], peers=['http://order1:5002'])
+bazar-order2    |  * Serving Flask app 'app'
+bazar-order2    |  * Debug mode: off
+bazar-order2    | 2026-12-07 15:50:39,877 [ORDER2] replicated order order1-1 from order1
+bazar-order2    | 2026-12-07 15:50:39,937 [ORDER2] bought book Xen and the Art of Surviving Undergraduate School (order order2-1, 7 left)
+bazar-order2    | 2026-12-07 15:50:40,076 [ORDER2] replicated order order1-2 from order1
+bazar-order2    | 2026-12-07 15:50:40,110 [ORDER2] bought book RPCs for Noobs (order order2-2, 3 left)
+bazar-order1    | 2026-12-07 15:50:40,077 [ORDER1] bought book RPCs for Noobs (order order1-2, 4 left)
+bazar-order1    | 2026-12-07 15:50:40,109 [ORDER1] replicated order order2-2 from order2
+bazar-order1    | 2026-12-07 15:50:40,138 [ORDER1] bought book RPCs for Noobs (order order1-3, 2 left)
+bazar-catalog2  | 2026-12-07 15:50:31,266 [CATALOG2] Catalog replica catalog2 (backup of http://catalog1:5001) listening on port 5001, peers=['http://catalog1:5001']
+bazar-catalog2  |  * Serving Flask app 'app'
+bazar-catalog2  |  * Debug mode: off
+bazar-catalog2  | 2026-12-07 15:50:39,762 [CATALOG2] search topic='undergraduate school' -> 5 result(s)
+bazar-catalog2  | 2026-12-07 15:50:39,794 [CATALOG2] info item=1 -> quantity=10 price=40.0 v0
+bazar-catalog1  |  * Serving Flask app 'app'
+bazar-catalog1  |  * Debug mode: off
+bazar-catalog1  | 2026-12-07 15:50:39,749 [CATALOG1] search topic='distributed systems' -> 2 result(s)
+bazar-order2    | 2026-12-07 15:50:40,137 [ORDER2] replicated order order1-3 from order1
+bazar-order2    | 2026-12-07 15:50:40,167 [ORDER2] bought book RPCs for Noobs (order order2-3, 1 left)
+bazar-catalog2  | 2026-12-07 15:50:39,842 [CATALOG2] info item=99 -> not found
+bazar-catalog2  | 2026-12-07 15:50:39,869 [CATALOG2] replicate item=1 from primary -> quantity=9 price=40.0 v1
+bazar-catalog2  | 2026-12-07 15:50:39,928 [CATALOG2] replicate item=3 from primary -> quantity=7 price=35.0 v1
+bazar-frontend  | 2026-12-07 15:50:39,750 [FRONTEND] GET /search/distributed systems -> http://catalog1:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:39,764 [FRONTEND] GET /search/undergraduate school -> http://catalog2:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:39,771 [FRONTEND] GET /search/undergraduate school -> cache HIT
+bazar-catalog2  | 2026-12-07 15:50:39,951 [CATALOG2] update item=4 {'price': 30} -> forwarded to primary
+bazar-catalog2  | 2026-12-07 15:50:39,963 [CATALOG2] replicate item=4 from primary -> quantity=6 price=30.0 v1
+bazar-catalog2  | 2026-12-07 15:50:40,014 [CATALOG2] info item=1 -> quantity=9 price=40.0 v1
+bazar-order1    | 2026-12-07 15:50:40,166 [ORDER1] replicated order order2-3 from order2
+bazar-order1    | 2026-12-07 15:50:40,200 [ORDER1] bought book RPCs for Noobs (order order1-4, 0 left)
+bazar-order2    | 2026-12-07 15:50:40,198 [ORDER2] replicated order order1-4 from order1
+bazar-order2    | 2026-12-07 15:50:40,218 [ORDER2] purchase item=2 failed: out of stock
+bazar-order2    | 2026-12-07 15:50:40,262 [ORDER2] replicated order order1-5 from order1
+bazar-order2    | 2026-12-07 15:50:40,306 [ORDER2] bought book RPCs for Noobs (order order2-4, 1 left)
+bazar-order2    | 2026-12-07 15:50:40,317 [ORDER2] purchase item=2 failed: out of stock
+bazar-order2    | 2026-12-07 15:50:40,319 [ORDER2] bought book RPCs for Noobs (order order2-5, 0 left)
+bazar-catalog1  | 2026-12-07 15:50:39,782 [CATALOG1] search topic='cooking' -> 0 result(s)
+bazar-catalog1  | 2026-12-07 15:50:39,830 [CATALOG1] info item=5 -> quantity=12 price=30.0 v0
+bazar-catalog1  | 2026-12-07 15:50:39,870 [CATALOG1] update item=1 {'quantity_delta': -1} -> quantity=9 price=40.0 v1 {'invalidate_ms': 5.09, 'write_ms': 0.51, 'replicate_ms': 5.5}
+bazar-catalog1  | 2026-12-07 15:50:39,894 [CATALOG1] info item=1 -> quantity=9 price=40.0 v1
+bazar-catalog1  | 2026-12-07 15:50:39,929 [CATALOG1] update item=3 {'quantity_delta': -1} -> quantity=7 price=35.0 v1 {'invalidate_ms': 4.65, 'write_ms': 0.42, 'replicate_ms': 5.67}
+bazar-catalog1  | 2026-12-07 15:50:39,965 [CATALOG1] update item=4 {'price': 30} -> quantity=6 price=30.0 v1 {'invalidate_ms': 4.29, 'write_ms': 0.5, 'replicate_ms': 5.18}
+bazar-catalog1  | 2026-12-07 15:50:39,998 [CATALOG1] info item=4 -> quantity=6 price=30.0 v1
+bazar-catalog1  | 2026-12-07 15:50:40,007 [CATALOG1] info item=1 -> quantity=9 price=40.0 v1
+bazar-catalog1  | 2026-12-07 15:50:40,070 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=4 price=50.0 v1 {'invalidate_ms': 4.36, 'write_ms': 0.47, 'replicate_ms': 4.33}
+bazar-catalog1  | 2026-12-07 15:50:40,103 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=3 price=50.0 v2 {'invalidate_ms': 3.7, 'write_ms': 0.35, 'replicate_ms': 4.37}
+bazar-catalog1  | 2026-12-07 15:50:40,132 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=2 price=50.0 v3 {'invalidate_ms': 4.03, 'write_ms': 0.3, 'replicate_ms': 4.12}
+bazar-order1    | 2026-12-07 15:50:40,263 [ORDER1] bought book RPCs for Noobs (order order1-5, 2 left)
+bazar-order1    | 2026-12-07 15:50:40,305 [ORDER1] replicated order order2-4 from order2
+bazar-catalog1  | 2026-12-07 15:50:40,161 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=1 price=50.0 v4 {'invalidate_ms': 4.34, 'write_ms': 0.3, 'replicate_ms': 4.09}
+bazar-catalog1  | 2026-12-07 15:50:40,192 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=0 price=50.0 v5 {'invalidate_ms': 3.64, 'write_ms': 0.34, 'replicate_ms': 4.31}
+bazar-catalog1  | 2026-12-07 15:50:40,216 [CATALOG1] update item=2 rejected: out of stock
+bazar-catalog1  | 2026-12-07 15:50:40,237 [CATALOG1] update item=2 {'quantity_delta': 3} -> quantity=3 price=50.0 v6 {'invalidate_ms': 3.57, 'write_ms': 0.29, 'replicate_ms': 3.93}
+bazar-frontend  | 2026-12-07 15:50:39,783 [FRONTEND] GET /search/cooking -> http://catalog1:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:39,796 [FRONTEND] GET /info/1 -> http://catalog2:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:39,802 [FRONTEND] GET /info/1 -> cache HIT
+bazar-frontend  | 2026-12-07 15:50:39,831 [FRONTEND] GET /info/5 -> http://catalog1:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:39,843 [FRONTEND] GET /info/99 -> http://catalog2:5001 (404)
+bazar-frontend  | 2026-12-07 15:50:39,863 [FRONTEND] invalidate item=1 v1 -> removed from cache
+bazar-catalog1  | 2026-12-07 15:50:40,258 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=2 price=50.0 v7 {'invalidate_ms': 3.52, 'write_ms': 0.3, 'replicate_ms': 4.29}
+bazar-catalog1  | 2026-12-07 15:50:40,300 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=1 price=50.0 v8 {'invalidate_ms': 5.12, 'write_ms': 2.35, 'replicate_ms': 4.01}
+bazar-order1    | 2026-12-07 15:50:40,312 [ORDER1] purchase item=2 failed: out of stock
+bazar-order1    | 2026-12-07 15:50:40,316 [ORDER1] purchase item=2 failed: out of stock
+bazar-order1    | 2026-12-07 15:50:40,317 [ORDER1] replicated order order2-5 from order2
+bazar-catalog1  | 2026-12-07 15:50:40,310 [CATALOG1] update item=2 {'quantity_delta': -1} -> quantity=0 price=50.0 v9 {'invalidate_ms': 3.91, 'write_ms': 0.49, 'replicate_ms': 4.62}
+bazar-catalog1  | 2026-12-07 15:50:40,311 [CATALOG1] update item=2 rejected: out of stock
+bazar-frontend  | 2026-12-07 15:50:39,881 [FRONTEND] POST /purchase/1 -> http://order1:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:39,895 [FRONTEND] GET /info/1 -> http://catalog1:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:39,903 [FRONTEND] GET /info/1 -> cache HIT
+bazar-frontend  | 2026-12-07 15:50:39,922 [FRONTEND] invalidate item=3 v1 -> was not cached
+bazar-catalog2  | 2026-12-07 15:50:40,041 [CATALOG2] info item=2 -> quantity=5 price=50.0 v0
+bazar-catalog2  | 2026-12-07 15:50:40,057 [CATALOG2] update item=2 {'quantity_delta': -1} -> forwarded to primary
+bazar-catalog2  | 2026-12-07 15:50:40,069 [CATALOG2] replicate item=2 from primary -> quantity=4 price=50.0 v1
+bazar-frontend  | 2026-12-07 15:50:39,939 [FRONTEND] POST /purchase/3 -> http://order2:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:39,958 [FRONTEND] invalidate item=4 v1 -> was not cached
+bazar-frontend  | 2026-12-07 15:50:39,968 [FRONTEND] PUT /update/4 -> http://catalog2:5001 (200)
+bazar-catalog1  | 2026-12-07 15:50:40,312 [CATALOG1] update item=2 rejected: out of stock
+bazar-catalog1  | 2026-12-07 15:50:40,314 [CATALOG1] update item=2 rejected: out of stock
+bazar-catalog1  | 2026-12-07 15:50:40,356 [CATALOG1] info item=2 -> quantity=0 price=50.0 v9
+bazar-frontend  | 2026-12-07 15:50:39,999 [FRONTEND] GET /info/4 -> http://catalog1:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:40,043 [FRONTEND] GET /info/2 -> http://catalog2:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:40,063 [FRONTEND] invalidate item=2 v1 -> removed from cache
+bazar-catalog2  | 2026-12-07 15:50:40,091 [CATALOG2] update item=2 {'quantity_delta': -1} -> forwarded to primary
+bazar-catalog2  | 2026-12-07 15:50:40,102 [CATALOG2] replicate item=2 from primary -> quantity=3 price=50.0 v2
+bazar-frontend  | 2026-12-07 15:50:40,079 [FRONTEND] POST /purchase/2 -> http://order1:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:40,097 [FRONTEND] invalidate item=2 v2 -> was not cached
+bazar-frontend  | 2026-12-07 15:50:40,112 [FRONTEND] POST /purchase/2 -> http://order2:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:40,127 [FRONTEND] invalidate item=2 v3 -> was not cached
+bazar-frontend  | 2026-12-07 15:50:40,139 [FRONTEND] POST /purchase/2 -> http://order1:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:40,156 [FRONTEND] invalidate item=2 v4 -> was not cached
+bazar-frontend  | 2026-12-07 15:50:40,168 [FRONTEND] POST /purchase/2 -> http://order2:5002 (200)
+bazar-catalog2  | 2026-12-07 15:50:40,131 [CATALOG2] replicate item=2 from primary -> quantity=2 price=50.0 v3
+bazar-frontend  | 2026-12-07 15:50:40,187 [FRONTEND] invalidate item=2 v5 -> was not cached
+bazar-catalog2  | 2026-12-07 15:50:40,160 [CATALOG2] replicate item=2 from primary -> quantity=1 price=50.0 v4
+bazar-catalog2  | 2026-12-07 15:50:40,180 [CATALOG2] update item=2 {'quantity_delta': -1} -> forwarded to primary
+bazar-catalog2  | 2026-12-07 15:50:40,191 [CATALOG2] replicate item=2 from primary -> quantity=0 price=50.0 v5
+bazar-catalog2  | 2026-12-07 15:50:40,213 [CATALOG2] update item=2 {'quantity_delta': -1} -> forwarded to primary
+bazar-catalog2  | 2026-12-07 15:50:40,236 [CATALOG2] replicate item=2 from primary -> quantity=3 price=50.0 v6
+bazar-catalog2  | 2026-12-07 15:50:40,257 [CATALOG2] replicate item=2 from primary -> quantity=2 price=50.0 v7
+bazar-frontend  | 2026-12-07 15:50:40,201 [FRONTEND] POST /purchase/2 -> http://order1:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:40,220 [FRONTEND] POST /purchase/2 -> http://order2:5002 (409)
+bazar-frontend  | 2026-12-07 15:50:40,232 [FRONTEND] invalidate item=2 v6 -> was not cached
+bazar-frontend  | 2026-12-07 15:50:40,238 [FRONTEND] PUT /update/2 -> http://catalog1:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:40,253 [FRONTEND] invalidate item=2 v7 -> was not cached
+bazar-frontend  | 2026-12-07 15:50:40,264 [FRONTEND] POST /purchase/2 -> http://order1:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:40,292 [FRONTEND] invalidate item=2 v8 -> was not cached
+bazar-catalog2  | 2026-12-07 15:50:40,287 [CATALOG2] update item=2 {'quantity_delta': -1} -> forwarded to primary
+bazar-catalog2  | 2026-12-07 15:50:40,289 [CATALOG2] update item=2 {'quantity_delta': -1} -> forwarded to primary
+bazar-frontend  | 2026-12-07 15:50:40,304 [FRONTEND] invalidate item=2 v9 -> was not cached
+bazar-frontend  | 2026-12-07 15:50:40,307 [FRONTEND] POST /purchase/2 -> http://order2:5002 (200)
+bazar-catalog2  | 2026-12-07 15:50:40,299 [CATALOG2] replicate item=2 from primary -> quantity=1 price=50.0 v8
+bazar-catalog2  | 2026-12-07 15:50:40,309 [CATALOG2] replicate item=2 from primary -> quantity=0 price=50.0 v9
+bazar-catalog2  | 2026-12-07 15:50:40,333 [CATALOG2] info item=2 -> quantity=0 price=50.0 v9
+bazar-frontend  | 2026-12-07 15:50:40,314 [FRONTEND] POST /purchase/2 -> http://order1:5002 (409)
+bazar-frontend  | 2026-12-07 15:50:40,318 [FRONTEND] POST /purchase/2 -> http://order1:5002 (409)
+bazar-frontend  | 2026-12-07 15:50:40,319 [FRONTEND] POST /purchase/2 -> http://order2:5002 (409)
+bazar-catalog2  | 2026-12-07 15:50:40,364 [CATALOG2] info item=2 -> quantity=0 price=50.0 v9
+bazar-frontend  | 2026-12-07 15:50:40,320 [FRONTEND] POST /purchase/2 -> http://order2:5002 (200)
+bazar-frontend  | 2026-12-07 15:50:40,334 [FRONTEND] GET /info/2 -> http://catalog2:5001 (200)
+bazar-frontend  | 2026-12-07 15:50:40,347 [FRONTEND] GET /orders -> http://order1:5002 (200)

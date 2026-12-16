@@ -1,0 +1,41 @@
+# Fail-over test: stop the backup catalog, keep using the store, restart it
+
+$ docker stop bazar-catalog2
+bazar-catalog2
+
+> info(3)   [cache HIT]
+  Title    : Xen and the Art of Surviving Undergraduate School
+  Topic    : undergraduate school
+  In stock : 7
+  Price    : $35.00
+
+> info(4)   [cache HIT]
+  Title    : Cooking for the Impatient Undergrad
+  Topic    : undergraduate school
+  In stock : 6
+  Price    : $30.00
+
+> purchase(3)
+  bought book Xen and the Art of Surviving Undergraduate School
+
+> purchase(3)
+  bought book Xen and the Art of Surviving Undergraduate School
+
+> replicas(3)
+  catalog http://127.0.0.1:5001    stock=5   price=$35.00 version=5
+  catalog http://127.0.0.1:5003    ERROR: cannot reach http://127.0.0.1:5003/info/3: HTTPConnectionPool(host='127.0.0.1', port=5003): Max retries exceeded with url: /info/3 (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x00000204FF96C550>: Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it'))
+  order   http://127.0.0.1:5002    423 orders
+  order   http://127.0.0.1:5004    423 orders
+
+$ docker start bazar-catalog2   (it copies the writes it missed from catalog1 at start-up)
+bazar-catalog2
+
+> replicas(3)
+  catalog http://127.0.0.1:5001    stock=5   price=$35.00 version=5
+  catalog http://127.0.0.1:5003    stock=5   price=$35.00 version=5
+  order   http://127.0.0.1:5002    423 orders
+  order   http://127.0.0.1:5004    423 orders
+
+2026-12-07 15:48:52,761 [CATALOG2] Catalog replica catalog2 (backup of http://catalog1:5001) listening on port 5001, peers=['http://catalog1:5001']
+2026-12-07 15:50:06,194 [CATALOG2] start-up sync: copied 1 newer book(s) from peers
+2026-12-07 15:50:06,194 [CATALOG2] Catalog replica catalog2 (backup of http://catalog1:5001) listening on port 5001, peers=['http://catalog1:5001']
