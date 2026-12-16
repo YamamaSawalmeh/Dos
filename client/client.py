@@ -47,7 +47,7 @@ last_cache = ""  # X-Cache header of the last reply (HIT / MISS / OFF)
 def call(method, url, **kwargs):
     global last_cache
     try:
-        r = requests.request(method, url, timeout=10, **kwargs)
+        r = requests.request(method, url, timeout=30, **kwargs)
         last_cache = r.headers.get("X-Cache", "")
         return r.status_code, r.json()
     except requests.RequestException as e:

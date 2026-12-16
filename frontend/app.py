@@ -3,7 +3,7 @@ Front-end Server - Bazar.com (Lab 2: cache + load balancing)
 ============================================================
 
 The only service clients talk to. It is NOT replicated. Compared with Lab 1
-it does two new things:
+it does three new things:
 
 1. In-memory cache (inside this process, used through plain function calls)
    The results of read requests (info and search) are kept in an LRU cache.
@@ -16,6 +16,11 @@ it does two new things:
    There are two catalog replicas and two order replicas. Each request is sent
    to the next replica in round-robin order (per request). If that replica
    does not answer, the next one is tried (simple fail-over).
+
+3. Idempotent writes
+   Every purchase and update gets a unique "request_id" here. If a replica does
+   not reply, the write is sent to the other replica with the same id, and the
+   back end applies it only once.
 
 Endpoints
 ---------
@@ -43,6 +48,7 @@ import itertools
 import logging
 import os
 import threading
+import uuid
 from collections import OrderedDict
 
 import requests
@@ -52,7 +58,8 @@ CATALOG_URLS = [u.strip().rstrip("/") for u in os.environ.get(
     "CATALOG_URLS", "http://127.0.0.1:5001,http://127.0.0.1:5003").split(",") if u.strip()]
 ORDER_URLS = [u.strip().rstrip("/") for u in os.environ.get(
     "ORDER_URLS", "http://127.0.0.1:5002,http://127.0.0.1:5004").split(",") if u.strip()]
-TIMEOUT = 10
+READ_TIMEOUT = 3
+WRITE_TIMEOUT = 12  # an order replica may itself try both catalog replicas
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [FRONTEND] %(message)s")
 logging.getLogger("werkzeug").setLevel(logging.WARNING)
@@ -149,16 +156,24 @@ class RoundRobin:
         self.lock = threading.Lock()
 
     def send(self, method, path, **kwargs):
-        """Return (replica_url, response), or (None, None) if no replica answers."""
+        """Return (replica_url, response), or (None, HTTP error status).
+
+        503: no replica could be reached. 504: a replica got the request but
+        did not reply in time, so the result is unknown.
+        """
+        timeout = READ_TIMEOUT if method == "GET" else WRITE_TIMEOUT
+        error = 503
         with self.lock:
             start = next(self.counter)
         for i in range(len(self.urls)):
             url = self.urls[(start + i) % len(self.urls)]
             try:
-                return url, requests.request(method, url + path, timeout=TIMEOUT, **kwargs)
+                return url, requests.request(method, url + path, timeout=timeout, **kwargs)
             except requests.RequestException as e:
                 log.warning("%s replica %s unreachable: %s", self.name, url, e)
-        return None, None
+                if isinstance(e, requests.ReadTimeout):
+                    error = 504
+        return None, error
 
 
 catalogs = RoundRobin("catalog", CATALOG_URLS)
@@ -168,10 +183,15 @@ orders = RoundRobin("order", ORDER_URLS)
 def forward(balancer, method, path, **kwargs):
     """Send a request to the next replica and relay its JSON reply and status."""
     url, r = balancer.send(method, path, **kwargs)
-    if r is None:
-        return None, {"error": f"no {balancer.name} replica available"}, 503
+    if url is None:
+        return None, {"error": f"no {balancer.name} replica available"}, r
     log.info("%s %s -> %s (%d)", method, path, url, r.status_code)
     return url, r.json(), r.status_code
+
+
+def write_body():
+    """The JSON body of a write, with a request_id (the client may send its own)."""
+    return {"request_id": uuid.uuid4().hex, **(request.get_json(silent=True) or {})}
 
 
 def cached_read(key, path):
@@ -206,14 +226,14 @@ def info(item_id):
 
 @app.route("/purchase/<int:item_id>", methods=["POST"])
 def purchase(item_id):
-    _, body, status = forward(orders, "POST", f"/purchase/{item_id}")
+    _, body, status = forward(orders, "POST", f"/purchase/{item_id}", json=write_body())
     return jsonify(body), status
 
 
 @app.route("/update/<int:item_id>", methods=["PUT"])
 def update(item_id):
     _, body, status = forward(catalogs, "PUT", f"/update/{item_id}",
-                              json=request.get_json(silent=True) or {})
+                              json=write_body())
     return jsonify(body), status
 
 

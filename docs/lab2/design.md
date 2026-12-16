@@ -38,6 +38,8 @@ Because all writes go through one lock in one place, the replicas apply them in 
 
 **LRU.** The cache is an `OrderedDict` with a capacity (`CACHE_SIZE`, default 100). A hit moves the entry to the end. When the cache is full, the least recently used entry is evicted.
 
+**Idempotent purchases.** If a replica is frozen, the sender gets no reply and cannot know whether the purchase was applied. Sending it again could take two copies. So the front-end gives every write a unique `request_id`, and a retry on the other replica uses the same id. The catalog primary saves the id and the result in the row of the book, in the same file write as the stock, and replicates them with it. If an id arrives again, it returns the saved result and does not touch the stock. The order log also keeps one order per id.
+
 **Fail-over and recovery.** If a replica does not answer, the front-end and the order servers try the next one. A replica that restarts asks its peers for their state (`GET /catalog`, `GET /orders`) and copies anything newer, so it catches up on writes it missed. This was tested by stopping catalog2, buying books and restarting it (`docs/lab2/failover_output.txt`).
 
 ## 3. Experiments
@@ -73,13 +75,15 @@ Because all writes go through one lock in one place, the replicas apply them in 
 - **Synchronous replication.** The buyer waits about 4 ms longer, but no reader can ever see two different stock values after a purchase.
 - **Cache inside the front-end process.** This uses function calls instead of REST, so a hit is as cheap as possible. The cache is lost if the front-end restarts. That is safe, because the cache only holds copies.
 - **Per-request round-robin.** It is easy and spreads load evenly. It does not adapt to a slow replica (least-loaded would).
+- **Retry with a request id.** A purchase succeeds even when catalog2 or an order replica is frozen, but it is slower because of the timeout.
+- **Known limitation.** If catalog1 itself is frozen, purchases fail with *504* and no stock is taken. With catalog2 frozen, some of many simultaneous purchases can also get *504*, because each write waits for the backup.
 - **Order replicas are both active.** Order ids are prefixed with the replica name, so they never clash and no coordination is needed.
 
 ## 5. Possible improvements
 
 - **Primary election.** If catalog1 fails, catalog2 could take over as primary, for example with a heartbeat and the Bully algorithm.
-- **Persistent retry queue for replication.** Instead of relying on the start-up sync, a write a backup missed would be resent until it arrives.
-- **Least-loaded balancing, or more replicas.** The front-end could count open requests per replica and pick the least busy one.
+- **Persistent retry queue for replication.** A write that a backup missed would be resent until it arrives.
+- **Least-loaded balancing, or more replicas.** The front-end could pick the least busy replica.
 - **Time-to-live on cache entries.** This would protect the cache if an invalidation is lost.
 - **Run behind a production server (gunicorn) and use SQLite.** Both would give faster I/O.
 
@@ -93,6 +97,4 @@ Because all writes go through one lock in one place, the replicas apply them in 
 
 **Without Docker:**
 
-- `pip install -r requirements.txt`
-- `python run_local.py` starts everything and runs the demo.
-- `python run_local.py bench` starts everything and runs the experiments.
+- `pip install -r requirements.txt`, then `python run_local.py` (demo) or `python run_local.py bench` (experiments).

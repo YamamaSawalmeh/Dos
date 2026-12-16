@@ -23,6 +23,10 @@ Purchase flow
 Catalog replicas are used in round-robin order; if one does not answer, the
 next one is tried.
 
+Every purchase has a unique "request_id", made by the front-end. A retry uses
+the same id, so the catalog decrements the stock only once, and the order log
+holds only one order per id.
+
 Environment
 -----------
 REPLICA_ID     name used in logs and order ids (default "order1")
@@ -36,6 +40,8 @@ import itertools
 import logging
 import os
 import threading
+import time
+import uuid
 from datetime import datetime, timezone
 
 import requests
@@ -44,13 +50,18 @@ from flask import Flask, jsonify, request
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "data"))
 ORDERS_FILE = os.path.join(DATA_DIR, "orders.csv")
-FIELDS = ["order_id", "item_id", "title", "price", "replica", "timestamp"]
+FIELDS = ["order_id", "item_id", "title", "price", "replica", "timestamp", "request_id"]
 
 REPLICA_ID = os.environ.get("REPLICA_ID", "order1")
 CATALOG_URLS = [u.strip().rstrip("/") for u in os.environ.get(
     "CATALOG_URLS", "http://127.0.0.1:5001,http://127.0.0.1:5003").split(",") if u.strip()]
 PEER_URLS = [u.strip().rstrip("/") for u in os.environ.get("PEER_URLS", "").split(",") if u.strip()]
-TIMEOUT = 5
+# The catalog may start a write at most START_WITHIN seconds after we send it and
+# its own calls take up to 2 s more, so a write that is applied is always answered
+# within TIMEOUT. (Machines need roughly synchronised clocks.)
+START_WITHIN = 2
+TIMEOUT = 4.5
+PUSH_TIMEOUT = 1  # copying an order to the other replica
 
 logging.basicConfig(level=logging.INFO, format=f"%(asctime)s [{REPLICA_ID.upper()}] %(message)s")
 logging.getLogger("werkzeug").setLevel(logging.WARNING)
@@ -71,6 +82,21 @@ def init_storage():
     if not os.path.exists(ORDERS_FILE):
         with open(ORDERS_FILE, "w", newline="", encoding="utf-8") as f:
             csv.DictWriter(f, fieldnames=FIELDS).writeheader()
+        return
+    with open(ORDERS_FILE, newline="", encoding="utf-8") as f:
+        old_format = csv.DictReader(f).fieldnames != FIELDS
+    if old_format:  # file from before request_id was added
+        save_orders(read_orders())
+
+
+def save_orders(rows):
+    """Rewrite the whole log (temp file + rename). Caller must hold the lock."""
+    tmp = ORDERS_FILE + ".tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows({k: o.get(k) or "" for k in FIELDS} for o in rows)
+    os.replace(tmp, ORDERS_FILE)
 
 
 def read_orders():
@@ -80,19 +106,37 @@ def read_orders():
 
 
 def write_order(order):
-    """Append one order unless it is already in the log. Caller must hold the lock."""
-    if any(o["order_id"] == order["order_id"] for o in read_orders()):
+    """Append one order unless it is already in the log. Caller must hold the lock.
+
+    If a purchase was retried, both replicas may have made an order for the same
+    request_id. Both keep the one with the smaller order_id, so the logs agree.
+    """
+    rows = read_orders()
+    if any(o["order_id"] == order["order_id"] for o in rows):
         return False
+    for i, o in enumerate(rows):
+        if order.get("request_id") and o["request_id"] == order["request_id"]:
+            if order["order_id"] < o["order_id"]:
+                rows[i] = order
+                save_orders(rows)
+            return False
     with open(ORDERS_FILE, "a", newline="", encoding="utf-8") as f:
-        csv.DictWriter(f, fieldnames=FIELDS).writerow({k: order[k] for k in FIELDS})
+        csv.DictWriter(f, fieldnames=FIELDS).writerow({k: order.get(k) or "" for k in FIELDS})
     return True
 
 
-def new_order(item_id, title, price):
+def new_order(item_id, title, price, request_id):
     """Create and store a new order. The id is "<replica>-<n>", so the two
-    replicas never hand out the same id."""
+    replicas never hand out the same id. If this request already has an order,
+    that order is returned instead."""
     with lock:
-        mine = sum(1 for o in read_orders() if o["replica"] == REPLICA_ID)
+        rows = read_orders()
+        for o in rows:
+            if o["request_id"] == request_id:
+                log.info("request %s already has order %s", request_id, o["order_id"])
+                return o
+        mine = max((int(o["order_id"].rsplit("-", 1)[1]) for o in rows
+                    if o["replica"] == REPLICA_ID), default=0)
         order = {
             "order_id": f"{REPLICA_ID}-{mine + 1}",
             "item_id": item_id,
@@ -100,6 +144,7 @@ def new_order(item_id, title, price):
             "price": price,
             "replica": REPLICA_ID,
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "request_id": request_id,
         }
         write_order(order)
     return order
@@ -124,23 +169,32 @@ def sync_from_peers():
 # Calls to other components
 # --------------------------------------------------------------------------- #
 def catalog_update(item_id, body):
-    """Send a write to a catalog replica (round-robin, with fail-over)."""
+    """Send a write to a catalog replica (round-robin, with fail-over).
+
+    Trying again after a timeout is safe because the body has a request_id.
+    """
+    timed_out = False
     with rr_lock:
         start = next(next_catalog)
     for i in range(len(CATALOG_URLS)):
         url = CATALOG_URLS[(start + i) % len(CATALOG_URLS)]
         try:
-            return requests.put(f"{url}/update/{item_id}", json=body, timeout=TIMEOUT)
+            r = requests.put(f"{url}/update/{item_id}", timeout=TIMEOUT,
+                             json={**body, "expires": time.time() + START_WITHIN})
+            if r.status_code != 503:
+                return r, None
+            log.warning("catalog %s could not do the write: %s", url, r.text.strip())
         except requests.RequestException as e:
             log.warning("catalog %s unreachable: %s", url, e)
-    return None
+            timed_out = timed_out or isinstance(e, requests.ReadTimeout)
+    return None, 504 if timed_out else 503
 
 
 def replicate_order(order):
     """Send a new order to the other order replica(s)."""
     for peer in PEER_URLS:
         try:
-            requests.post(f"{peer}/replicate_order", json=order, timeout=TIMEOUT)
+            requests.post(f"{peer}/replicate_order", json=order, timeout=PUSH_TIMEOUT)
         except requests.RequestException as e:
             log.warning("replicate order %s to %s failed: %s", order["order_id"], peer, e)
 
@@ -151,9 +205,10 @@ def replicate_order(order):
 @app.route("/purchase/<int:item_id>", methods=["POST"])
 def purchase(item_id):
     # Step 1: decrement the stock (atomic check-and-decrement in the catalog).
-    r = catalog_update(item_id, {"quantity_delta": -1})
+    request_id = (request.get_json(silent=True) or {}).get("request_id") or uuid.uuid4().hex
+    r, error = catalog_update(item_id, {"quantity_delta": -1, "request_id": request_id})
     if r is None:
-        return jsonify({"error": "catalog server unavailable"}), 503
+        return jsonify({"error": "catalog server unavailable"}), error
     if r.status_code == 404:
         log.info("purchase item=%d failed: no such item", item_id)
         return jsonify({"error": f"item {item_id} not found"}), 404
@@ -165,7 +220,7 @@ def purchase(item_id):
     book = r.json()
 
     # Step 2 and 3: record the order and copy it to the other replica.
-    order = new_order(item_id, book["title"], book["price"])
+    order = new_order(item_id, book["title"], book["price"], request_id)
     replicate_order(order)
     log.info("bought book %s (order %s, %d left)", book["title"], order["order_id"], book["quantity"])
     return jsonify({"message": f"bought book {book['title']}", "order": order,
